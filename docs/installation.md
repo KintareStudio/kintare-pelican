@@ -38,9 +38,11 @@ Once saved, the plugin automatically configures the Kintare URL, connection ID, 
 
 Inside **Admin → Plugins → Kintare Bridge → Settings** you can also configure:
 
+- **Sign in with Kintare (SSO)** — enables OIDC login on Pelican's login page (client credentials are auto-provisioned during pairing).
+- **Auto-create Pelican users** — automatically provisions a Pelican account on a user's first Kintare sign-in.
+- **Sync panel administrators** — keeps Pelican panel admin status aligned with the user's Kintare admin role on sign-in.
 - **Default Loki repository** — GitHub repository used when installing `kintare-loki.jar` (defaults to `KintareStudio/Loki`).
 - **Show Kintare page on servers** — toggles the **Kintare** tab inside Pelican's server view.
-- **Unpair** — clears the stored connection and local keypair if you want to disconnect Pelican from Kintare.
 
 ## Updating
 

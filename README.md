@@ -7,9 +7,11 @@ Paste one pairing token from Kintare into Pelican, and the two platforms connect
 ## What it does
 
 - **One-step pairing** — paste a single `ktp_pair_...` token in Pelican's plugin settings. No Application API keys, Client API keys, or manual URLs.
+- **Sign in with Kintare & role sync** — adds a **Sign in with Kintare** button to Pelican's login page (auto-configured during pairing), links Pelican users to Kintare accounts, and can optionally sync Kintare admins as Pelican panel administrators.
+- **Manage Pelican permissions from Kintare** — grant, customize, or revoke Pelican subuser permissions (console, power, files, backups, startup) directly from Kintare Accounts.
 - **Full server management** — Kintare can create, start, stop, transfer, delete, and manage files on your Minecraft servers directly through Pelican and Wings.
 - **Automatic Loki & connector setup** — installs `kintare-loki.jar`, configures startup flags, and sets up RCON or Minecraft's Management Server (`1.21.9+`) in `server.properties`.
-- **Real-time updates** — sends signed webhooks to Kintare whenever a server is created, updated, transferred, or changes state.
+- **Real-time updates** — sends signed webhooks to Kintare whenever a server or its subusers change.
 - **Built-in server page** — adds a **Kintare** tab inside each server in Pelican Panel (optional, can be hidden in settings).
 
 ## Requirements
