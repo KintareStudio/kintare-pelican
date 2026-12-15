@@ -5,6 +5,7 @@ namespace KintareStudio\KintarePelican\Providers;
 use App\Models\Server;
 use Illuminate\Support\ServiceProvider;
 use KintareStudio\KintarePelican\Models\KintareServerBinding;
+use KintareStudio\KintarePelican\Observers\ServerObserver;
 
 class KintarePelicanServiceProvider extends ServiceProvider
 {
@@ -22,5 +23,7 @@ class KintarePelicanServiceProvider extends ServiceProvider
             'kintareBinding',
             fn (Server $server) => $server->hasOne(KintareServerBinding::class, 'server_id', 'id')
         );
+
+        Server::observe(ServerObserver::class);
     }
 }
