@@ -27,6 +27,11 @@ class KintarePage extends Page
 
     protected string $view = 'kintare-pelican::filament.server.pages.kintare';
 
+    public static function canAccess(): bool
+    {
+        return parent::canAccess() && (bool) config('kintare-pelican.show_server_page', true);
+    }
+
     public static function getNavigationLabel(): string
     {
         return __('kintare-pelican::kintare.navigation');

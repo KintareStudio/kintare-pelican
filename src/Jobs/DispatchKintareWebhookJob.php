@@ -9,6 +9,7 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
+use KintareStudio\KintarePelican\Services\Ed25519Service;
 
 class DispatchKintareWebhookJob implements ShouldQueue
 {
@@ -32,42 +33,38 @@ class DispatchKintareWebhookJob implements ShouldQueue
         public readonly array $payload,
     ) {}
 
-    public function handle(): void
+    public function handle(Ed25519Service $ed25519): void
     {
         $url = trim((string) config('kintare-pelican.webhook_url', ''));
-        if ($url === '') {
-            return;
-        }
+        $connectionId = trim((string) config('kintare-pelican.connection_id', ''));
+        $privateKey = trim((string) config('kintare-pelican.private_key', ''));
 
-        $secret = (string) config('kintare-pelican.webhook_secret', '');
-        if ($secret === '') {
-            $secret = (string) config('kintare-pelican.api_secret', '');
+        if ($url === '' || $connectionId === '' || $privateKey === '') {
+            return;
         }
 
         $deliveryId = (string) Str::uuid();
         $timestamp = (string) time();
         $body = json_encode([
             'event' => $this->event,
+            'connection_id' => $connectionId,
             'delivery_id' => $deliveryId,
             'timestamp' => (int) $timestamp,
             'data' => $this->payload,
         ], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
 
-        $headers = [
-            'Content-Type' => 'application/json',
-            'User-Agent' => 'kintare-pelican/1.0',
-            'X-Kintare-Event' => $this->event,
-            'X-Kintare-Delivery' => $deliveryId,
-            'X-Kintare-Timestamp' => $timestamp,
-        ];
-
-        if ($secret !== '') {
-            $signature = hash_hmac('sha256', "{$timestamp}.{$body}", $secret);
-            $headers['X-Kintare-Webhook-Signature'] = "sha256={$signature}";
-        }
+        $signature = $ed25519->signDetached("{$timestamp}.{$body}", $privateKey);
 
         Http::timeout(10)
-            ->withHeaders($headers)
+            ->withHeaders([
+                'Content-Type' => 'application/json',
+                'User-Agent' => 'kintare-pelican/1.0',
+                'X-Kintare-Connection-Id' => $connectionId,
+                'X-Kintare-Event' => $this->event,
+                'X-Kintare-Delivery' => $deliveryId,
+                'X-Kintare-Timestamp' => $timestamp,
+                'X-Kintare-Signature' => "ed25519={$signature}",
+            ])
             ->withBody($body, 'application/json')
             ->post($url)
             ->throw();

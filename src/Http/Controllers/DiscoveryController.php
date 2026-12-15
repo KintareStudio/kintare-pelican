@@ -12,12 +12,19 @@ class DiscoveryController extends Controller
 {
     public function health(): JsonResponse
     {
+        $connectionId = (string) config('kintare-pelican.connection_id', '');
+        $kintareUrl = (string) config('kintare-pelican.kintare_url', '');
+
         return new JsonResponse([
             'ok' => true,
             'plugin' => 'kintare-pelican',
             'version' => '1.0.0',
             'api_version' => 1,
-            'kintare_url' => (string) config('kintare-pelican.kintare_url', ''),
+            'auth' => 'ed25519-mutual',
+            'paired' => $connectionId !== '' && $kintareUrl !== '',
+            'connection_id' => $connectionId !== '' ? $connectionId : null,
+            'public_key' => (string) config('kintare-pelican.public_key', '') ?: null,
+            'kintare_url' => $kintareUrl,
             'discovery_url' => (string) config('kintare-pelican.discovery_url', ''),
             'webhooks_enabled' => trim((string) config('kintare-pelican.webhook_url', '')) !== '',
             'loki_repository' => (string) config('kintare-pelican.loki_repository', 'KintareStudio/Loki'),

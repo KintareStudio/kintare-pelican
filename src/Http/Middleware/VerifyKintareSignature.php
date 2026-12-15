@@ -5,59 +5,63 @@ namespace KintareStudio\KintarePelican\Http\Middleware;
 use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use KintareStudio\KintarePelican\Services\Ed25519Service;
 use Symfony\Component\HttpFoundation\Response;
+use Throwable;
 
 class VerifyKintareSignature
 {
+    public function __construct(
+        private readonly Ed25519Service $ed25519,
+    ) {}
+
     public function handle(Request $request, Closure $next): Response
     {
-        $secret = (string) config('kintare-pelican.api_secret', '');
-        if ($secret === '') {
+        $kintareUrl = rtrim((string) config('kintare-pelican.kintare_url', ''), '/');
+        $connectionId = trim((string) config('kintare-pelican.connection_id', ''));
+
+        if ($kintareUrl === '' || $connectionId === '') {
             return new JsonResponse([
-                'error' => 'bridge_not_configured',
-                'message' => 'Kintare Bridge API secret is not configured in Pelican Plugin Settings.',
+                'error' => 'bridge_not_paired',
+                'message' => 'Kintare Bridge is not paired yet. Paste a ktp_pair_ token in Pelican Plugin Settings.',
             ], Response::HTTP_SERVICE_UNAVAILABLE);
         }
 
-        $signature = $request->header('X-Kintare-Signature');
-        $timestamp = $request->header('X-Kintare-Timestamp');
-
-        if (is_string($signature) && $signature !== '' && is_string($timestamp) && $timestamp !== '') {
-            if (!ctype_digit($timestamp)) {
-                return $this->unauthorized('Invalid X-Kintare-Timestamp header.');
-            }
-
-            $ttl = max(30, (int) config('kintare-pelican.signature_ttl_seconds', 300));
-            $skew = abs(time() - (int) $timestamp);
-            if ($skew > $ttl) {
-                return $this->unauthorized('Request signature timestamp is outside the allowed window.');
-            }
-
-            $provided = str_starts_with($signature, 'sha256=')
-                ? substr($signature, 7)
-                : $signature;
-
-            $canonical = implode("\n", [
-                $timestamp,
-                strtoupper($request->getMethod()),
-                '/' . ltrim($request->path(), '/'),
-                $request->getContent(),
-            ]);
-
-            $expected = hash_hmac('sha256', $canonical, $secret);
-            if (!hash_equals($expected, strtolower($provided))) {
-                return $this->unauthorized('Invalid HMAC request signature.');
-            }
-
-            return $next($request);
+        $jwt = $request->bearerToken();
+        if (!is_string($jwt) || $jwt === '') {
+            return $this->unauthorized('Missing Authorization Bearer EdDSA JWT.');
         }
 
-        $bearer = $request->bearerToken();
-        if (is_string($bearer) && $bearer !== '' && hash_equals($secret, $bearer)) {
-            return $next($request);
+        try {
+            $payload = $this->ed25519->verifyJwt($jwt, $kintareUrl);
+        } catch (Throwable $exception) {
+            return $this->unauthorized($exception->getMessage());
         }
 
-        return $this->unauthorized('Missing or invalid Kintare Bridge credentials.');
+        if (($payload['purpose'] ?? null) !== 'pelican_bridge') {
+            return $this->unauthorized('Invalid JWT purpose claim.');
+        }
+
+        if (($payload['sub'] ?? null) !== $connectionId) {
+            return $this->unauthorized('JWT subject does not match paired Kintare connection.');
+        }
+
+        $expectedMethod = strtoupper($request->getMethod());
+        if (isset($payload['method']) && strtoupper((string) $payload['method']) !== $expectedMethod) {
+            return $this->unauthorized('JWT method claim does not match request method.');
+        }
+
+        $expectedPath = '/' . ltrim($request->path(), '/');
+        if (isset($payload['path']) && ('/' . ltrim((string) $payload['path'], '/')) !== $expectedPath) {
+            return $this->unauthorized('JWT path claim does not match request path.');
+        }
+
+        $expectedBodyHash = hash('sha256', $request->getContent());
+        if (isset($payload['body_sha256']) && !hash_equals($expectedBodyHash, strtolower((string) $payload['body_sha256']))) {
+            return $this->unauthorized('JWT body_sha256 claim does not match request body.');
+        }
+
+        return $next($request);
     }
 
     private function unauthorized(string $message): JsonResponse
