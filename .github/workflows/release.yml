@@ -1,0 +1,80 @@
+name: Lint & Package Pelican Plugin
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  lint:
+    name: PHP Syntax & Manifest Check
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        php: ['8.3', '8.4']
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup PHP ${{ matrix.php }}
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          tools: none
+
+      - name: Validate plugin.json
+        run: |
+          php -r '
+            $manifest = json_decode(file_get_contents("plugin.json"), true, 512, JSON_THROW_ON_ERROR);
+            foreach (["id", "name", "author", "version", "namespace", "class", "api_version"] as $key) {
+              if (!array_key_exists($key, $manifest) || $manifest[$key] === null || $manifest[$key] === "") {
+                fwrite(STDERR, "Missing required plugin.json key: {$key}\n");
+                exit(1);
+              }
+            }
+            echo "plugin.json OK: {$manifest[\"id\"]} v{$manifest[\"version\"]}\n";
+          '
+
+      - name: Lint all PHP files
+        run: |
+          find config database lang src routes -name '*.php' -print0 | xargs -0 -n1 php -l
+
+  release:
+    name: Build & Publish Pelican Release Archive
+    needs: lint
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Package kintare-pelican.zip and update.json
+        run: |
+          mkdir -p dist
+          VERSION="${GITHUB_REF_NAME#v}"
+          zip -r dist/kintare-pelican.zip \
+            plugin.json \
+            LICENSE \
+            README.md \
+            config \
+            database \
+            lang \
+            resources \
+            routes \
+            src
+          cat > dist/update.json <<EOF
+          {
+            "version": "${VERSION}",
+            "download_url": "https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/kintare-pelican.zip"
+          }
+          EOF
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/kintare-pelican.zip
+            dist/update.json
