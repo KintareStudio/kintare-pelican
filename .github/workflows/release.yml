@@ -16,14 +16,15 @@ jobs:
     runs-on: ubuntu-24.04
     strategy:
       matrix:
-        php: ['8.3', '8.4']
+        php: ['8.3', '8.4', '8.5']
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Setup PHP ${{ matrix.php }}
         uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
+          extensions: sodium
           tools: none
 
       - name: Validate plugin.json
@@ -32,16 +33,16 @@ jobs:
             $manifest = json_decode(file_get_contents("plugin.json"), true, 512, JSON_THROW_ON_ERROR);
             foreach (["id", "name", "author", "version", "namespace", "class", "api_version"] as $key) {
               if (!array_key_exists($key, $manifest) || $manifest[$key] === null || $manifest[$key] === "") {
-                fwrite(STDERR, "Missing required plugin.json key: {$key}\n");
+                fwrite(STDERR, "Missing required plugin.json key: " . $key . "\n");
                 exit(1);
               }
             }
-            echo "plugin.json OK: {$manifest[\"id\"]} v{$manifest[\"version\"]}\n";
+            printf("plugin.json OK: %s v%s\n", $manifest["id"], $manifest["version"]);
           '
 
       - name: Lint all PHP files
         run: |
-          find config database lang src routes -name '*.php' -print0 | xargs -0 -n1 php -l
+          find config database lang src routes -name '*.php' -print0 | xargs -0 -n1 php -d error_reporting=E_ALL -l
 
   release:
     name: Build & Publish Pelican Release Archive
@@ -49,7 +50,7 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Package kintare-pelican.zip and update.json
         run: |

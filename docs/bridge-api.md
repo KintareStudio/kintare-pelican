@@ -1,0 +1,59 @@
+# Bridge API Reference
+
+All endpoints are mounted under `/api/kintare/v1` and require a valid Ed25519 bearer token from the paired Kintare instance (see [Pairing & Security](pairing-and-security.md)).
+
+Wherever `{server}` appears, Pelican accepts any of:
+- Numeric server `id`
+- Short `identifier`
+- Full `uuid`
+- `external_id`
+
+## Health & Discovery
+
+| Method | Endpoint | Description |
+| :--- | :--- | :--- |
+| `GET` | `/health` | Plugin version, pairing status, and active defaults. |
+| `GET` | `/discovery` | Lists nodes (with real memory/disk capacity and free allocations) and eggs (variables and Docker images) in a single call. |
+
+## Servers
+
+| Method | Endpoint | Description |
+| :--- | :--- | :--- |
+| `GET` | `/servers` | List servers. Pass `?bound_only=1` to return only servers linked to Kintare. |
+| `POST` | `/servers` | Create a new server and optionally bind it to a Kintare server ID atomically. |
+| `GET` | `/servers/{server}` | Server details, allocations, Kintare binding, and live Wings status. |
+| `DELETE` | `/servers/{server}` | Delete a server from Pelican and remove its Kintare binding. |
+| `POST` | `/servers/{server}/bind` | Link a Pelican server to a Kintare server profile ID. |
+| `DELETE` | `/servers/{server}/bind` | Unlink a Pelican server from Kintare without deleting it. |
+
+## Power, Console & Configuration
+
+| Method | Endpoint | Description |
+| :--- | :--- | :--- |
+| `POST` | `/servers/{server}/power` | Send `start`, `stop`, `restart`, or `kill` to Wings. |
+| `POST` | `/servers/{server}/command` | Execute a console command on the running server. |
+| `PATCH` | `/servers/{server}/build` | Update RAM, CPU, disk, swap, IO, or allocation limits. |
+| `PATCH` | `/servers/{server}/startup` | Update startup command, Docker image, egg, or environment variables. |
+| `POST` | `/servers/{server}/transfer` | Start a node transfer. |
+| `DELETE` | `/servers/{server}/transfer` | Cancel an in-progress node transfer. |
+
+## Kintare Automation
+
+| Method | Endpoint | Description |
+| :--- | :--- | :--- |
+| `POST` | `/servers/{server}/loki` | Download the latest `kintare-loki.jar`, verify SHA-256, upload to Wings, and patch startup flags. |
+| `POST` | `/servers/{server}/connector` | Assign a secondary allocation (if needed) and write RCON or Management Server (`1.21.9+`) settings into `server.properties`. |
+
+## Wings File Operations
+
+All file endpoints proxy directly to the server's Wings node:
+
+| Method | Endpoint | Description |
+| :--- | :--- | :--- |
+| `GET` | `/servers/{server}/files/list` | List files in a directory (`?directory=/`). |
+| `GET` | `/servers/{server}/files/contents` | Read a text file (`?file=/ops.json`). |
+| `POST` | `/servers/{server}/files/write` | Write file contents. |
+| `POST` | `/servers/{server}/files/delete` | Delete files or folders. |
+| `POST` | `/servers/{server}/files/pull` | Download a remote URL directly onto the server. |
+| `POST` | `/servers/{server}/files/compress` | Create an archive from selected files. |
+| `POST` | `/servers/{server}/files/decompress` | Extract an archive on the server. |

@@ -3,7 +3,7 @@
     "name": "Kintare Bridge",
     "author": "KintareStudio",
     "version": "1.0.0",
-    "description": "Native Pelican Panel bridge for Kintare Accounts & Realms: single-secret API, real-time lifecycle webhooks, Loki agent installer, and automatic RCON/Management setup.",
+    "description": "Zero-config Ed25519 bridge between Pelican Panel and Kintare Accounts & Realms with real-time webhooks, Loki installer, and RCON/Management setup.",
     "category": "plugin",
     "url": "https://github.com/KintareStudio/kintare-pelican",
     "update_url": "https://github.com/KintareStudio/kintare-pelican/releases/latest/download/update.json",

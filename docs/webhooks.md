@@ -1,0 +1,36 @@
+# Webhooks
+
+Pelican sends real-time lifecycle webhooks to `{kintare_url}/internal/pelican/webhook` through Laravel's queue (`DispatchKintareWebhookJob`) so Kintare stays in sync without polling.
+
+## Events
+
+| Event | Trigger |
+| :--- | :--- |
+| `server.created` | A new server is created in Pelican. |
+| `server.updated` | Server metadata, limits, or allocations change. |
+| `server.status_changed` | A server's install, suspension, or transfer status changes. |
+| `server.transferred` | A server finishes transferring to another node. |
+| `server.deleted` | A server is deleted from Pelican. |
+
+## Headers
+
+Every delivery includes these headers:
+
+```http
+X-Kintare-Connection-Id: <connection_id>
+X-Kintare-Event: server.status_changed
+X-Kintare-Delivery: <uuid>
+X-Kintare-Timestamp: <unix-seconds>
+X-Kintare-Signature: ed25519=<base64url-signature>
+```
+
+## Signature verification
+
+The signature is computed over the concatenation of the timestamp and the exact raw JSON body:
+
+```text
+message   = "{X-Kintare-Timestamp}.{raw_body}"
+signature = base64url_nopad(ed25519_sign(message, pelican_private_key))
+```
+
+Kintare verifies the signature with the Ed25519 public key Pelican registered during pairing and rejects timestamps outside the allowed clock skew window.
