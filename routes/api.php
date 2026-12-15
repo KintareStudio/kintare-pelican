@@ -15,6 +15,7 @@ Route::prefix('/servers')->name('servers.')->group(function (): void {
 
     Route::prefix('/{server}')->group(function (): void {
         Route::get('/', [ServerController::class, 'show'])->name('show');
+        Route::delete('/', [ServerController::class, 'destroy'])->name('destroy');
         Route::post('/bind', [ServerController::class, 'bind'])->name('bind');
         Route::delete('/bind', [ServerController::class, 'unbind'])->name('unbind');
         Route::post('/power', [ServerController::class, 'power'])->name('power');

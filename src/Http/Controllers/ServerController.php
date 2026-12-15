@@ -8,6 +8,7 @@ use App\Models\Server;
 use App\Repositories\Daemon\DaemonServerRepository;
 use App\Services\Servers\BuildModificationService;
 use App\Services\Servers\ServerCreationService;
+use App\Services\Servers\ServerDeletionService;
 use App\Services\Servers\StartupModificationService;
 use App\Services\Servers\TransferServerService;
 use Illuminate\Http\JsonResponse;
@@ -23,6 +24,7 @@ class ServerController extends Controller
     public function __construct(
         private readonly DaemonServerRepository $daemonServerRepository,
         private readonly ServerCreationService $serverCreationService,
+        private readonly ServerDeletionService $serverDeletionService,
         private readonly BuildModificationService $buildModificationService,
         private readonly StartupModificationService $startupModificationService,
         private readonly TransferServerService $transferServerService,
@@ -54,6 +56,19 @@ class ServerController extends Controller
         return new JsonResponse([
             'server' => $this->presentServer($server, true),
         ]);
+    }
+
+    public function destroy(Request $request, string $serverKey): JsonResponse
+    {
+        $server = $this->resolveServer($serverKey);
+        if (!$server) {
+            return new JsonResponse(['error' => 'server_not_found', 'message' => 'Pelican server not found.'], Response::HTTP_NOT_FOUND);
+        }
+
+        $force = $request->boolean('force', false);
+        $this->serverDeletionService->withForce($force)->handle($server);
+
+        return new JsonResponse(['deleted' => true, 'forced' => $force]);
     }
 
     public function store(Request $request): JsonResponse
