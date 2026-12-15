@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use KintareStudio\KintarePelican\Http\Controllers\DiscoveryController;
 use KintareStudio\KintarePelican\Http\Controllers\FileController;
+use KintareStudio\KintarePelican\Http\Controllers\KintareSetupController;
 use KintareStudio\KintarePelican\Http\Controllers\ServerController;
 
 Route::get('/health', [DiscoveryController::class, 'health'])->name('health');
@@ -22,6 +23,8 @@ Route::prefix('/servers')->name('servers.')->group(function (): void {
         Route::patch('/startup', [ServerController::class, 'updateStartup'])->name('startup');
         Route::post('/transfer', [ServerController::class, 'transfer'])->name('transfer');
         Route::delete('/transfer', [ServerController::class, 'cancelTransfer'])->name('transfer.cancel');
+        Route::post('/loki', [KintareSetupController::class, 'installLoki'])->name('loki');
+        Route::post('/connector', [KintareSetupController::class, 'configureConnector'])->name('connector');
 
         Route::prefix('/files')->name('files.')->group(function (): void {
             Route::get('/list', [FileController::class, 'list'])->name('list');
