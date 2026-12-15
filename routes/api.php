@@ -1,0 +1,36 @@
+<?php
+
+use Illuminate\Support\Facades\Route;
+use KintareStudio\KintarePelican\Http\Controllers\DiscoveryController;
+use KintareStudio\KintarePelican\Http\Controllers\FileController;
+use KintareStudio\KintarePelican\Http\Controllers\ServerController;
+
+Route::get('/health', [DiscoveryController::class, 'health'])->name('health');
+Route::get('/discovery', [DiscoveryController::class, 'discovery'])->name('discovery');
+
+Route::prefix('/servers')->name('servers.')->group(function (): void {
+    Route::get('/', [ServerController::class, 'index'])->name('index');
+    Route::post('/', [ServerController::class, 'store'])->name('store');
+
+    Route::prefix('/{server}')->group(function (): void {
+        Route::get('/', [ServerController::class, 'show'])->name('show');
+        Route::post('/bind', [ServerController::class, 'bind'])->name('bind');
+        Route::delete('/bind', [ServerController::class, 'unbind'])->name('unbind');
+        Route::post('/power', [ServerController::class, 'power'])->name('power');
+        Route::post('/command', [ServerController::class, 'command'])->name('command');
+        Route::patch('/build', [ServerController::class, 'updateBuild'])->name('build');
+        Route::patch('/startup', [ServerController::class, 'updateStartup'])->name('startup');
+        Route::post('/transfer', [ServerController::class, 'transfer'])->name('transfer');
+        Route::delete('/transfer', [ServerController::class, 'cancelTransfer'])->name('transfer.cancel');
+
+        Route::prefix('/files')->name('files.')->group(function (): void {
+            Route::get('/list', [FileController::class, 'list'])->name('list');
+            Route::get('/contents', [FileController::class, 'contents'])->name('contents');
+            Route::post('/write', [FileController::class, 'write'])->name('write');
+            Route::post('/delete', [FileController::class, 'delete'])->name('delete');
+            Route::post('/pull', [FileController::class, 'pull'])->name('pull');
+            Route::post('/compress', [FileController::class, 'compress'])->name('compress');
+            Route::post('/decompress', [FileController::class, 'decompress'])->name('decompress');
+        });
+    });
+});
