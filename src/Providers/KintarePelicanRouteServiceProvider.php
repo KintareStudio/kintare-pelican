@@ -11,15 +11,19 @@ class KintarePelicanRouteServiceProvider extends RouteServiceProvider
     public function boot(): void
     {
         $this->routes(function (): void {
-            $routesFile = plugin_path('kintare-pelican', 'routes/api.php');
-            if (!is_file($routesFile)) {
-                return;
+            $apiRoutes = plugin_path('kintare-pelican', 'routes/api.php');
+            if (is_file($apiRoutes)) {
+                Route::middleware(['api', VerifyKintareSignature::class])
+                    ->prefix('/api/kintare/v1')
+                    ->name('kintare-pelican.api.')
+                    ->group($apiRoutes);
             }
 
-            Route::middleware(['api', VerifyKintareSignature::class])
-                ->prefix('/api/kintare/v1')
-                ->name('kintare-pelican.api.')
-                ->group($routesFile);
+            $webRoutes = plugin_path('kintare-pelican', 'routes/web.php');
+            if (is_file($webRoutes)) {
+                Route::middleware(['web'])
+                    ->group($webRoutes);
+            }
         });
     }
 }

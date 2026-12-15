@@ -5,9 +5,11 @@ use KintareStudio\KintarePelican\Http\Controllers\DiscoveryController;
 use KintareStudio\KintarePelican\Http\Controllers\FileController;
 use KintareStudio\KintarePelican\Http\Controllers\KintareSetupController;
 use KintareStudio\KintarePelican\Http\Controllers\ServerController;
+use KintareStudio\KintarePelican\Http\Controllers\SubuserController;
 
 Route::get('/health', [DiscoveryController::class, 'health'])->name('health');
 Route::get('/discovery', [DiscoveryController::class, 'discovery'])->name('discovery');
+Route::get('/users/links', [SubuserController::class, 'links'])->name('users.links');
 
 Route::prefix('/servers')->name('servers.')->group(function (): void {
     Route::get('/', [ServerController::class, 'index'])->name('index');
@@ -26,6 +28,12 @@ Route::prefix('/servers')->name('servers.')->group(function (): void {
         Route::delete('/transfer', [ServerController::class, 'cancelTransfer'])->name('transfer.cancel');
         Route::post('/loki', [KintareSetupController::class, 'installLoki'])->name('loki');
         Route::post('/connector', [KintareSetupController::class, 'configureConnector'])->name('connector');
+
+        Route::prefix('/subusers')->name('subusers.')->group(function (): void {
+            Route::get('/', [SubuserController::class, 'index'])->name('index');
+            Route::put('/', [SubuserController::class, 'upsert'])->name('upsert');
+            Route::delete('/{target}', [SubuserController::class, 'destroy'])->name('destroy');
+        });
 
         Route::prefix('/files')->name('files.')->group(function (): void {
             Route::get('/list', [FileController::class, 'list'])->name('list');

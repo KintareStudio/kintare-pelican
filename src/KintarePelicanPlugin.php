@@ -58,6 +58,11 @@ class KintarePelicanPlugin implements HasPluginSettings, Plugin
             'loki_auto_update' => (bool) config('kintare-pelican.loki_auto_update', true),
             'auto_configure_connector' => (string) config('kintare-pelican.auto_configure_connector', 'rcon'),
             'show_server_page' => (bool) config('kintare-pelican.show_server_page', true),
+            'sso_enabled' => (bool) config('kintare-pelican.sso_enabled', false),
+            'sso_auto_create_users' => (bool) config('kintare-pelican.sso_auto_create_users', true),
+            'sync_panel_admins' => (bool) config('kintare-pelican.sync_panel_admins', false),
+            'oauth_client_id' => (string) config('kintare-pelican.oauth_client_id', ''),
+            'oauth_client_secret' => '',
         ];
     }
 
@@ -108,6 +113,36 @@ class KintarePelicanPlugin implements HasPluginSettings, Plugin
                         ->label('Emit webhooks for unbound servers too')
                         ->inline(false),
                 ]),
+            Section::make('Kintare Login & Account Sync')
+                ->description('Allow users to sign in to Pelican with their Kintare account, link accounts for subuser permission management, and optionally sync panel admins.')
+                ->columns(2)
+                ->schema([
+                    Toggle::make('sso_enabled')
+                        ->label('Enable "Sign in with Kintare" on login page')
+                        ->default(false)
+                        ->inline(false),
+                    Toggle::make('sso_auto_create_users')
+                        ->label('Auto-create Pelican user on first Kintare login')
+                        ->default(true)
+                        ->inline(false),
+                    Toggle::make('sync_panel_admins')
+                        ->label('Sync Kintare admins as Pelican panel administrators')
+                        ->helperText('Grants or revokes Pelican admin role based on the user\'s Kintare admin status on sign-in.')
+                        ->default(false)
+                        ->inline(false)
+                        ->columnSpanFull(),
+                    TextInput::make('oauth_client_id')
+                        ->label('Kintare OIDC Client ID')
+                        ->helperText('Auto-configured during pairing, or enter an OIDC client ID from Kintare Accounts.'),
+                    TextInput::make('oauth_client_secret')
+                        ->label('Kintare OIDC Client Secret')
+                        ->password()
+                        ->placeholder(
+                            trim((string) config('kintare-pelican.oauth_client_secret', '')) !== ''
+                                ? 'Configured — leave blank to keep'
+                                : 'Optional for PKCE public clients'
+                        ),
+                ]),
             Section::make('Paired Connection Details (Auto-Configured)')
                 ->collapsed()
                 ->columns(2)
@@ -140,7 +175,17 @@ class KintarePelicanPlugin implements HasPluginSettings, Plugin
             'KINTARE_PELICAN_LOKI_AUTO_UPDATE' => !empty($data['loki_auto_update']) ? 'true' : 'false',
             'KINTARE_PELICAN_AUTO_CONFIGURE_CONNECTOR' => (string) ($data['auto_configure_connector'] ?? 'rcon'),
             'KINTARE_PELICAN_SHOW_SERVER_PAGE' => !empty($data['show_server_page']) ? 'true' : 'false',
+            'KINTARE_PELICAN_SSO_ENABLED' => !empty($data['sso_enabled']) ? 'true' : 'false',
+            'KINTARE_PELICAN_SSO_AUTO_CREATE_USERS' => !empty($data['sso_auto_create_users']) ? 'true' : 'false',
+            'KINTARE_PELICAN_SYNC_PANEL_ADMINS' => !empty($data['sync_panel_admins']) ? 'true' : 'false',
         ];
+
+        if (isset($data['oauth_client_id'])) {
+            $envUpdates['KINTARE_PELICAN_OAUTH_CLIENT_ID'] = trim((string) $data['oauth_client_id']);
+        }
+        if (isset($data['oauth_client_secret']) && trim((string) $data['oauth_client_secret']) !== '') {
+            $envUpdates['KINTARE_PELICAN_OAUTH_CLIENT_SECRET'] = trim((string) $data['oauth_client_secret']);
+        }
 
         $rawPairingToken = trim((string) ($data['pairing_token'] ?? ''));
         if ($rawPairingToken !== '') {

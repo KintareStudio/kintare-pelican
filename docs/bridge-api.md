@@ -14,6 +14,7 @@ Wherever `{server}` appears, Pelican accepts any of:
 | :--- | :--- | :--- |
 | `GET` | `/health` | Plugin version, pairing status, and active defaults. |
 | `GET` | `/discovery` | Lists nodes (with real memory/disk capacity and free allocations) and eggs (variables and Docker images) in a single call. |
+| `GET` | `/users/links` | Lists all Pelican users linked to Kintare accounts. |
 
 ## Servers
 
@@ -36,6 +37,14 @@ Wherever `{server}` appears, Pelican accepts any of:
 | `PATCH` | `/servers/{server}/startup` | Update startup command, Docker image, egg, or environment variables. |
 | `POST` | `/servers/{server}/transfer` | Start a node transfer. |
 | `DELETE` | `/servers/{server}/transfer` | Cancel an in-progress node transfer. |
+
+## Subusers & Permissions
+
+| Method | Endpoint | Description |
+| :--- | :--- | :--- |
+| `GET` | `/servers/{server}/subusers` | List current server subusers (with linked `kintare_user_id`), permission presets, and available permissions. |
+| `PUT` | `/servers/{server}/subusers` | Add or update a subuser's permissions by `kintare_user_id` or `email` using a preset (`manager`, `operator`, `console`, `files`, `viewer`) or explicit `permissions[]`. |
+| `DELETE` | `/servers/{server}/subusers/{target}` | Remove a subuser by `kintare_user_id`, numeric Pelican `user_id`, or `email`. |
 
 ## Kintare Automation
 

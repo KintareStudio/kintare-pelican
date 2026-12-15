@@ -69,7 +69,7 @@ class PairingService
         $resolvedLokiRepo = trim((string) ($response['loki_repository'] ?? config('kintare-pelican.loki_repository', 'KintareStudio/Loki')));
         $resolvedConnector = (string) ($response['auto_configure_connector'] ?? config('kintare-pelican.auto_configure_connector', 'rcon'));
 
-        return [
+        $env = [
             'KINTARE_PELICAN_CONNECTION_ID' => (string) ($response['connection_id'] ?? $connectionId),
             'KINTARE_PELICAN_KINTARE_URL' => $resolvedKintareUrl,
             'KINTARE_PELICAN_DISCOVERY_URL' => $resolvedDiscoveryUrl,
@@ -79,5 +79,17 @@ class PairingService
             'KINTARE_PELICAN_LOKI_REPOSITORY' => $resolvedLokiRepo,
             'KINTARE_PELICAN_AUTO_CONFIGURE_CONNECTOR' => $resolvedConnector,
         ];
+
+        $oauthClientId = trim((string) ($response['oauth_client_id'] ?? ''));
+        $oauthClientSecret = trim((string) ($response['oauth_client_secret'] ?? ''));
+        if ($oauthClientId !== '') {
+            $env['KINTARE_PELICAN_OAUTH_CLIENT_ID'] = $oauthClientId;
+            if ($oauthClientSecret !== '') {
+                $env['KINTARE_PELICAN_OAUTH_CLIENT_SECRET'] = $oauthClientSecret;
+            }
+            $env['KINTARE_PELICAN_SSO_ENABLED'] = 'true';
+        }
+
+        return $env;
     }
 }

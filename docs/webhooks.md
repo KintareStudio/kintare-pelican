@@ -10,6 +10,7 @@ Pelican sends real-time lifecycle webhooks to `{kintare_url}/internal/pelican/we
 | `server.updated` | Server metadata, limits, or allocations change. |
 | `server.status_changed` | A server's install, suspension, or transfer status changes. |
 | `server.transferred` | A server finishes transferring to another node. |
+| `server.subusers_changed` | A subuser is added, updated, or removed on a server. |
 | `server.deleted` | A server is deleted from Pelican. |
 
 ## Headers

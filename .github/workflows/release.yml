@@ -68,8 +68,10 @@ jobs:
             src
           cat > dist/update.json <<EOF
           {
-            "version": "${VERSION}",
-            "download_url": "https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/kintare-pelican.zip"
+            "*": {
+              "version": "${VERSION}",
+              "download_url": "https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/kintare-pelican.zip"
+            }
           }
           EOF
 
