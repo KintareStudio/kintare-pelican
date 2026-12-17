@@ -54,7 +54,7 @@ class PairingService
                 'pairing_token' => $jwt,
                 'panel_url' => $panelUrl,
                 'public_key' => $keypair['public_key'],
-                'plugin_version' => '1.0.1',
+                'plugin_version' => '1.0.2',
             ])
             ->throw()
             ->json();

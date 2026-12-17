@@ -3,7 +3,6 @@
 namespace KintareStudio\KintarePelican\Http\Controllers;
 
 use App\Models\Allocation;
-use App\Models\Node;
 use App\Models\Server;
 use App\Repositories\Daemon\DaemonServerRepository;
 use App\Services\Servers\BuildModificationService;
@@ -304,20 +303,17 @@ class ServerController extends Controller
             'allocation_additional.*' => ['integer', 'exists:allocations,id'],
         ]);
 
-        $node = Node::query()->findOrFail($validated['node_id']);
-        $allocation = Allocation::query()->findOrFail($validated['allocation_id']);
-
         $this->transferServerService->handle(
             $server,
-            $node,
-            $allocation,
+            (int) $validated['node_id'],
+            (int) $validated['allocation_id'],
             $validated['allocation_additional'] ?? []
         );
 
         return new JsonResponse([
             'accepted' => true,
-            'node_id' => $node->id,
-            'allocation_id' => $allocation->id,
+            'node_id' => (int) $validated['node_id'],
+            'allocation_id' => (int) $validated['allocation_id'],
         ], Response::HTTP_ACCEPTED);
     }
 
