@@ -77,7 +77,7 @@ class ServerObserver
 
         DispatchKintareWebhookJob::dispatch($event, array_merge([
             'server_id' => $server->id,
-            'identifier' => $server->uuidShort,
+            'identifier' => $server->uuid_short,
             'uuid' => $server->uuid,
             'external_id' => $server->external_id,
             'kintare_server_id' => $binding?->kintare_server_id,

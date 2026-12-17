@@ -345,7 +345,7 @@ class ServerController extends Controller
         }
 
         return $query
-            ->where('uuidShort', $serverKey)
+            ->where('uuid_short', $serverKey)
             ->orWhere('uuid', $serverKey)
             ->orWhere('external_id', $serverKey)
             ->first();
@@ -370,7 +370,7 @@ class ServerController extends Controller
 
         return [
             'id' => $server->id,
-            'identifier' => $server->uuidShort,
+            'identifier' => $server->uuid_short,
             'uuid' => $server->uuid,
             'external_id' => $server->external_id,
             'name' => $server->name,

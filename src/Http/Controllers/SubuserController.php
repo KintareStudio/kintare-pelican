@@ -120,7 +120,7 @@ class SubuserController extends Controller
 
         return response()->json([
             'server_id' => $server->id,
-            'identifier' => $server->uuidShort,
+            'identifier' => $server->uuid_short,
             'subusers' => $this->serializeSubusers($server),
             'presets' => self::PRESETS,
             'available_permissions' => $this->availablePermissions(),
@@ -262,7 +262,7 @@ class SubuserController extends Controller
     private function resolveServer(string $identifier): Server
     {
         $query = Server::query()
-            ->where('uuidShort', $identifier)
+            ->where('uuid_short', $identifier)
             ->orWhere('uuid', $identifier)
             ->orWhere('external_id', $identifier);
 
