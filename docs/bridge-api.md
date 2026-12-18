@@ -62,6 +62,7 @@ All file endpoints proxy directly to the server's Wings node:
 | `GET` | `/servers/{server}/files/list` | List files in a directory (`?directory=/`). |
 | `GET` | `/servers/{server}/files/contents` | Read a text file (`?file=/ops.json`). |
 | `POST` | `/servers/{server}/files/write` | Write file contents. |
+| `POST` | `/servers/{server}/files/upload` | Write binary content (`file`, `content_base64`, max 5 MiB). |
 | `POST` | `/servers/{server}/files/delete` | Delete files or folders. |
 | `POST` | `/servers/{server}/files/pull` | Download a remote URL directly onto the server. |
 | `POST` | `/servers/{server}/files/compress` | Create an archive from selected files. |

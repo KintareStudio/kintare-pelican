@@ -73,6 +73,34 @@ class FileController extends Controller
         ]);
     }
 
+    public function upload(Request $request, string $serverKey): JsonResponse
+    {
+        $server = ServerController::resolveServer($serverKey);
+        if (!$server) {
+            return new JsonResponse(['error' => 'server_not_found', 'message' => 'Pelican server not found.'], Response::HTTP_NOT_FOUND);
+        }
+
+        $validated = $request->validate([
+            'file' => ['required', 'string'],
+            'content_base64' => ['required', 'string'],
+        ]);
+
+        $bytes = base64_decode($validated['content_base64'], true);
+        if ($bytes === false || strlen($bytes) > 5 * 1024 * 1024) {
+            return new JsonResponse(['error' => 'invalid_content', 'message' => 'content_base64 must be valid base64 of at most 5 MiB.'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        $this->daemonFileRepository
+            ->setServer($server)
+            ->putContent($validated['file'], $bytes);
+
+        return new JsonResponse([
+            'written' => true,
+            'file' => $validated['file'],
+            'size' => strlen($bytes),
+        ]);
+    }
+
     public function delete(Request $request, string $serverKey): JsonResponse
     {
         $server = ServerController::resolveServer($serverKey);

@@ -18,7 +18,7 @@ class DiscoveryController extends Controller
         return new JsonResponse([
             'ok' => true,
             'plugin' => 'kintare-pelican',
-            'version' => '1.0.2',
+            'version' => '1.0.3',
             'api_version' => 1,
             'auth' => 'ed25519-mutual',
             'paired' => $connectionId !== '' && $kintareUrl !== '',
