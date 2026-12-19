@@ -54,6 +54,8 @@ Wherever `{server}` appears, Pelican accepts any of:
 | `POST` | `/servers/{server}/connector` | Write RCON or Management Server (`1.21.9+`) settings into `server.properties`. Internal by default: no allocation is attached and the port is never published. Pass `expose: true` to keep the legacy dedicated, published allocation. |
 | `POST` | `/servers/{server}/rcon` | Run a console command through Wings and return the lines it printed (`command`, optional `wait_ms`). RCON-equivalent without exposing any port. `409` if the server is not running. |
 | `GET` | `/servers/{server}/players` | Online players (`name`, `uuid`), count and max, read from `list uuids`. `409` if the server is not running. |
+| `GET` | `/servers/{server}/whitelist` | Current `whitelist.json` entries. |
+| `PUT` | `/servers/{server}/whitelist` | Body `{players:[{name,uuid}], enforce}`. Running server: diffs against `whitelist.json` and issues `whitelist add/remove` (+ `on`, `reload`); stopped server: writes the file. Always re-reads `whitelist.json` and returns `verified`, `missing`, `extra`. `409` when the file does not match the request. |
 
 ## Wings File Operations
 

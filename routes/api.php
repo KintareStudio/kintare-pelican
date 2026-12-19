@@ -30,6 +30,8 @@ Route::prefix('/servers')->name('servers.')->group(function (): void {
         Route::post('/connector', [KintareSetupController::class, 'configureConnector'])->name('connector');
         Route::post('/rcon', [KintareSetupController::class, 'console'])->name('rcon');
         Route::get('/players', [KintareSetupController::class, 'players'])->name('players');
+        Route::get('/whitelist', [KintareSetupController::class, 'whitelist'])->name('whitelist');
+        Route::put('/whitelist', [KintareSetupController::class, 'syncWhitelist'])->name('whitelist.sync');
 
         Route::prefix('/subusers')->name('subusers.')->group(function (): void {
             Route::get('/', [SubuserController::class, 'index'])->name('index');

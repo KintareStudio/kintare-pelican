@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use KintareStudio\KintarePelican\Services\ConnectorSetupService;
 use KintareStudio\KintarePelican\Services\ConsoleBridgeService;
+use KintareStudio\KintarePelican\Services\WhitelistService;
 use KintareStudio\KintarePelican\Services\LokiInstallerService;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\Response;
@@ -17,7 +18,49 @@ class KintareSetupController extends Controller
         private readonly LokiInstallerService $lokiInstallerService,
         private readonly ConnectorSetupService $connectorSetupService,
         private readonly ConsoleBridgeService $consoleBridgeService,
+        private readonly WhitelistService $whitelistService,
     ) {}
+
+    public function whitelist(string $serverKey): JsonResponse
+    {
+        $server = ServerController::resolveServer($serverKey);
+        if (!$server) {
+            return new JsonResponse(['error' => 'server_not_found', 'message' => 'Pelican server not found.'], Response::HTTP_NOT_FOUND);
+        }
+
+        return new JsonResponse(['whitelist' => $this->whitelistService->read($server)]);
+    }
+
+    /**
+     * Make whitelist.json match the given players, live through `whitelist add|remove` when the
+     * server is running, and report whether the file ended up as requested.
+     */
+    public function syncWhitelist(Request $request, string $serverKey): JsonResponse
+    {
+        $server = ServerController::resolveServer($serverKey);
+        if (!$server) {
+            return new JsonResponse(['error' => 'server_not_found', 'message' => 'Pelican server not found.'], Response::HTTP_NOT_FOUND);
+        }
+
+        $validated = $request->validate([
+            'players' => ['present', 'array', 'max:5000'],
+            'players.*.name' => ['required', 'string', 'max:32'],
+            'players.*.uuid' => ['sometimes', 'nullable', 'string', 'max:36'],
+            'enforce' => ['sometimes', 'boolean'],
+        ]);
+
+        try {
+            $result = $this->whitelistService->sync(
+                $server,
+                $validated['players'],
+                (bool) ($validated['enforce'] ?? true)
+            );
+        } catch (RuntimeException $exception) {
+            return new JsonResponse(['error' => 'whitelist_sync_failed', 'message' => $exception->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        return new JsonResponse($result, $result['verified'] ? Response::HTTP_OK : Response::HTTP_CONFLICT);
+    }
 
     /**
      * RCON-equivalent: run a console command through Wings and return what it printed.
