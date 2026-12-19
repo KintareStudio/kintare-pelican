@@ -3,6 +3,7 @@
 namespace KintareStudio\KintarePelican\Services;
 
 use App\Models\Server;
+use App\Models\User;
 use App\Repositories\Daemon\DaemonFileRepository;
 use App\Repositories\Daemon\DaemonServerRepository;
 use App\Services\Servers\StartupModificationService;
@@ -59,13 +60,27 @@ class LokiInstallerService
         );
 
         if ($patchedStartup !== $server->startup) {
-            $this->startupModificationService->handle($server, [
-                'startup' => $patchedStartup,
-                'image' => $server->image,
-                'egg_id' => $server->egg_id,
-                'environment' => [],
-            ]);
+            // StartupModificationService only persists `startup` / `docker_image` when its user
+            // level is ADMIN, and the default is USER. Bridge requests have no authenticated
+            // panel user, so without this the call succeeds while silently changing nothing.
+            $previousLevel = $this->startupModificationService->getUserLevel();
+            try {
+                $this->startupModificationService
+                    ->setUserLevel(User::USER_LEVEL_ADMIN)
+                    ->handle($server, [
+                        'startup' => $patchedStartup,
+                        'docker_image' => $server->image,
+                        'egg_id' => $server->egg_id,
+                        'environment' => [],
+                    ]);
+            } finally {
+                $this->startupModificationService->setUserLevel($previousLevel);
+            }
             $server->refresh();
+        }
+
+        if (!str_contains((string) $server->startup, self::JAR_FILENAME)) {
+            throw new RuntimeException('Loki was uploaded but the startup command was not updated; the java agent is not active.');
         }
 
         $binding = KintareServerBinding::query()->updateOrCreate(

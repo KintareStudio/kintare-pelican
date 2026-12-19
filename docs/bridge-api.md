@@ -51,7 +51,9 @@ Wherever `{server}` appears, Pelican accepts any of:
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
 | `POST` | `/servers/{server}/loki` | Download the latest `kintare-loki.jar`, verify SHA-256, upload to Wings, and patch startup flags. |
-| `POST` | `/servers/{server}/connector` | Assign a secondary allocation (if needed) and write RCON or Management Server (`1.21.9+`) settings into `server.properties`. |
+| `POST` | `/servers/{server}/connector` | Write RCON or Management Server (`1.21.9+`) settings into `server.properties`. Internal by default: no allocation is attached and the port is never published. Pass `expose: true` to keep the legacy dedicated, published allocation. |
+| `POST` | `/servers/{server}/rcon` | Run a console command through Wings and return the lines it printed (`command`, optional `wait_ms`). RCON-equivalent without exposing any port. `409` if the server is not running. |
+| `GET` | `/servers/{server}/players` | Online players (`name`, `uuid`), count and max, read from `list uuids`. `409` if the server is not running. |
 
 ## Wings File Operations
 

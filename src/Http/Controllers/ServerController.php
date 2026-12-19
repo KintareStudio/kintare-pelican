@@ -4,6 +4,7 @@ namespace KintareStudio\KintarePelican\Http\Controllers;
 
 use App\Models\Allocation;
 use App\Models\Server;
+use App\Models\User;
 use App\Repositories\Daemon\DaemonServerRepository;
 use App\Services\Servers\BuildModificationService;
 use App\Services\Servers\ServerCreationService;
@@ -270,17 +271,32 @@ class ServerController extends Controller
         $validated = $request->validate([
             'startup' => ['sometimes', 'string'],
             'image' => ['sometimes', 'string'],
+            'docker_image' => ['sometimes', 'string'],
             'egg_id' => ['sometimes', 'integer', 'exists:eggs,id'],
             'environment' => ['sometimes', 'array'],
             'skip_scripts' => ['sometimes', 'boolean'],
         ]);
 
-        $updated = $this->startupModificationService->handle($server, array_merge([
-            'startup' => $server->startup,
-            'image' => $server->image,
-            'egg_id' => $server->egg_id,
-            'environment' => [],
-        ], $validated));
+        // Pelican reads `docker_image`; accept the legacy `image` key as an alias.
+        if (isset($validated['image']) && !isset($validated['docker_image'])) {
+            $validated['docker_image'] = $validated['image'];
+        }
+        unset($validated['image']);
+
+        // Without an ADMIN level Pelican drops startup / image / egg changes without any error.
+        $previousLevel = $this->startupModificationService->getUserLevel();
+        try {
+            $updated = $this->startupModificationService
+                ->setUserLevel(User::USER_LEVEL_ADMIN)
+                ->handle($server, array_merge([
+                    'startup' => $server->startup,
+                    'docker_image' => $server->image,
+                    'egg_id' => $server->egg_id,
+                    'environment' => [],
+                ], $validated));
+        } finally {
+            $this->startupModificationService->setUserLevel($previousLevel);
+        }
 
         $updated->load(['node', 'egg', 'allocation', 'allocations', 'kintareBinding']);
 

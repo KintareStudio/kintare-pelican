@@ -28,6 +28,8 @@ Route::prefix('/servers')->name('servers.')->group(function (): void {
         Route::delete('/transfer', [ServerController::class, 'cancelTransfer'])->name('transfer.cancel');
         Route::post('/loki', [KintareSetupController::class, 'installLoki'])->name('loki');
         Route::post('/connector', [KintareSetupController::class, 'configureConnector'])->name('connector');
+        Route::post('/rcon', [KintareSetupController::class, 'console'])->name('rcon');
+        Route::get('/players', [KintareSetupController::class, 'players'])->name('players');
 
         Route::prefix('/subusers')->name('subusers.')->group(function (): void {
             Route::get('/', [SubuserController::class, 'index'])->name('index');

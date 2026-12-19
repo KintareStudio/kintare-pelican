@@ -19,18 +19,23 @@ class ConnectorSetupService
     ) {}
 
     /**
-     * Configure RCON or Management Server in server.properties using a dedicated server allocation.
+     * Configure RCON or Management Server in server.properties.
+     *
+     * By default the listener is internal: no secondary allocation is attached, so Docker never
+     * publishes the port. Kintare reaches it through the console bridge (`/rcon`, `/players`).
+     * Pass $expose = true only to keep the legacy behaviour of publishing a dedicated allocation.
      *
      * @return array<string, mixed>
      */
-    public function configure(Server $server, ?string $mode = null, ?int $preferredPort = null): array
+    public function configure(Server $server, ?string $mode = null, ?int $preferredPort = null, bool $expose = false): array
     {
         $resolvedMode = strtolower($mode ?? (string) config('kintare-pelican.auto_configure_connector', 'rcon'));
         if (!in_array($resolvedMode, ['rcon', 'management'], true)) {
             throw new RuntimeException("Unsupported connector mode '{$resolvedMode}'. Use 'rcon' or 'management'.");
         }
 
-        $allocation = $this->ensureConnectorAllocation($server, $preferredPort);
+        $allocation = $expose ? $this->ensureConnectorAllocation($server, $preferredPort) : null;
+        $port = $allocation?->port ?? $this->internalPort($server, $resolvedMode, $preferredPort);
         $secret = Str::random(32);
 
         $existingContent = '';
@@ -45,14 +50,14 @@ class ConnectorSetupService
         $updates = $resolvedMode === 'management'
             ? [
                 'management-server-enabled' => 'true',
-                'management-server-host' => '0.0.0.0',
-                'management-server-port' => (string) $allocation->port,
+                'management-server-host' => $expose ? '0.0.0.0' : '127.0.0.1',
+                'management-server-port' => (string) $port,
                 'management-server-secret' => $secret,
                 'management-server-tls-enabled' => 'false',
             ]
             : [
                 'enable-rcon' => 'true',
-                'rcon.port' => (string) $allocation->port,
+                'rcon.port' => (string) $port,
                 'rcon.password' => $secret,
             ];
 
@@ -66,9 +71,23 @@ class ConnectorSetupService
             ['server_id' => $server->id],
             [
                 'connector_mode' => strtoupper($resolvedMode),
-                'connector_port' => $allocation->port,
+                'connector_port' => $port,
             ]
         );
+
+        if ($allocation === null) {
+            return [
+                'configured' => true,
+                'mode' => strtoupper($resolvedMode),
+                'internal' => true,
+                'transport' => 'console',
+                'host' => null,
+                'port' => $port,
+                'secret' => $secret,
+                'allocation_id' => null,
+                'binding' => $binding->toBridgePayload(),
+            ];
+        }
 
         $host = $allocation->alias ?: $allocation->ip;
         if ($host === '0.0.0.0' && $server->node) {
@@ -84,6 +103,19 @@ class ConnectorSetupService
             'allocation_id' => $allocation->id,
             'binding' => $binding->toBridgePayload(),
         ];
+    }
+
+    private function internalPort(Server $server, string $mode, ?int $preferredPort): int
+    {
+        $default = $mode === 'management' ? 25585 : 25575;
+        $port = $preferredPort ?? $default;
+
+        $taken = $server->loadMissing('allocations')->allocations->pluck('port')->map(fn ($p) => (int) $p)->all();
+        while (in_array($port, $taken, true)) {
+            $port++;
+        }
+
+        return $port;
     }
 
     private function ensureConnectorAllocation(Server $server, ?int $preferredPort): Allocation
