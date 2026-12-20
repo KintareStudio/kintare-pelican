@@ -7,9 +7,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
-use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Str;
-use KintareStudio\KintarePelican\Services\Ed25519Service;
+use KintareStudio\KintarePelican\Services\SignedWebhookService;
 
 class DispatchKintareWebhookJob implements ShouldQueue
 {
@@ -33,40 +31,10 @@ class DispatchKintareWebhookJob implements ShouldQueue
         public readonly array $payload,
     ) {}
 
-    public function handle(Ed25519Service $ed25519): void
+    public function handle(SignedWebhookService $webhook): void
     {
-        $url = trim((string) config('kintare-pelican.webhook_url', ''));
-        $connectionId = trim((string) config('kintare-pelican.connection_id', ''));
-        $privateKey = trim((string) config('kintare-pelican.private_key', ''));
-
-        if ($url === '' || $connectionId === '' || $privateKey === '') {
-            return;
+        if ($webhook->configured()) {
+            $webhook->send($this->event, $this->payload);
         }
-
-        $deliveryId = (string) Str::uuid();
-        $timestamp = (string) time();
-        $body = json_encode([
-            'event' => $this->event,
-            'connection_id' => $connectionId,
-            'delivery_id' => $deliveryId,
-            'timestamp' => (int) $timestamp,
-            'data' => $this->payload,
-        ], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
-
-        $signature = $ed25519->signDetached("{$timestamp}.{$body}", $privateKey);
-
-        Http::timeout(10)
-            ->withHeaders([
-                'Content-Type' => 'application/json',
-                'User-Agent' => 'kintare-pelican/1.0',
-                'X-Kintare-Connection-Id' => $connectionId,
-                'X-Kintare-Event' => $this->event,
-                'X-Kintare-Delivery' => $deliveryId,
-                'X-Kintare-Timestamp' => $timestamp,
-                'X-Kintare-Signature' => "ed25519={$signature}",
-            ])
-            ->withBody($body, 'application/json')
-            ->post($url)
-            ->throw();
     }
 }

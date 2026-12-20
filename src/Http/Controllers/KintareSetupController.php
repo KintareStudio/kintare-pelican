@@ -2,6 +2,7 @@
 
 namespace KintareStudio\KintarePelican\Http\Controllers;
 
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -28,7 +29,11 @@ class KintareSetupController extends Controller
             return new JsonResponse(['error' => 'server_not_found', 'message' => 'Pelican server not found.'], Response::HTTP_NOT_FOUND);
         }
 
-        return new JsonResponse(['whitelist' => $this->whitelistService->read($server)]);
+        try {
+            return new JsonResponse(['whitelist' => $this->whitelistService->read($server)]);
+        } catch (RuntimeException $exception) {
+            return new JsonResponse(['error' => 'whitelist_read_failed', 'message' => $exception->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
     }
 
     /**
@@ -55,6 +60,36 @@ class KintareSetupController extends Controller
                 $validated['players'],
                 (bool) ($validated['enforce'] ?? true)
             );
+        } catch (LockTimeoutException) {
+            return new JsonResponse(['error' => 'whitelist_busy'], Response::HTTP_CONFLICT);
+        } catch (RuntimeException $exception) {
+            return new JsonResponse(['error' => 'whitelist_sync_failed', 'message' => $exception->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        return new JsonResponse($result, $result['verified'] ? Response::HTTP_OK : Response::HTTP_CONFLICT);
+    }
+
+    public function patchWhitelist(Request $request, string $serverKey): JsonResponse
+    {
+        $server = ServerController::resolveServer($serverKey);
+        if (!$server) {
+            return new JsonResponse(['error' => 'server_not_found', 'message' => 'Pelican server not found.'], Response::HTTP_NOT_FOUND);
+        }
+
+        $data = $request->validate([
+            'uuid' => ['required', 'string', 'regex:/^(?:[0-9a-f]{32}|[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})$/iD'],
+            'name' => ['required', 'string', 'regex:/^[A-Za-z0-9_]{1,16}$/D'],
+            'allowed' => ['required', 'boolean'],
+            'manage_capacity' => ['sometimes', 'boolean'],
+        ]);
+
+        try {
+            $result = $this->whitelistService->patchPlayer(
+                $server, $data['uuid'], $data['name'], (bool) $data['allowed'],
+                (bool) ($data['manage_capacity'] ?? false),
+            );
+        } catch (LockTimeoutException) {
+            return new JsonResponse(['error' => 'whitelist_busy'], Response::HTTP_CONFLICT);
         } catch (RuntimeException $exception) {
             return new JsonResponse(['error' => 'whitelist_sync_failed', 'message' => $exception->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
         }

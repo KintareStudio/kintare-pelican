@@ -5,6 +5,7 @@ namespace KintareStudio\KintarePelican\Services;
 use App\Models\Server;
 use App\Repositories\Daemon\DaemonFileRepository;
 use Illuminate\Contracts\Filesystem\FileNotFoundException;
+use Illuminate\Support\Facades\Cache;
 use RuntimeException;
 
 /**
@@ -19,6 +20,7 @@ class WhitelistService
     public function __construct(
         private readonly DaemonFileRepository $daemonFileRepository,
         private readonly ConsoleBridgeService $console,
+        private readonly ConnectorSetupService $connector,
     ) {}
 
     /**
@@ -33,8 +35,8 @@ class WhitelistService
         }
 
         $decoded = json_decode($raw, true);
-        if (!is_array($decoded)) {
-            return [];
+        if (!is_array($decoded) || !array_is_list($decoded)) {
+            throw new RuntimeException('The Minecraft whitelist file is invalid.');
         }
 
         $entries = [];
@@ -56,6 +58,12 @@ class WhitelistService
      * @return array<string, mixed>
      */
     public function sync(Server $server, array $desired, bool $enforce = true): array
+    {
+        return Cache::lock("kintare-pelican:whitelist:{$server->id}", 120)
+            ->block(5, fn (): array => $this->syncLocked($server, $desired, $enforce));
+    }
+
+    private function syncLocked(Server $server, array $desired, bool $enforce): array
     {
         $wanted = [];
         foreach ($desired as $entry) {
@@ -111,13 +119,74 @@ class WhitelistService
         ];
     }
 
+    /** Update exactly one entry, keeping the remaining allowlist intact. */
+    public function patchPlayer(Server $server, string $uuid, string $name, bool $allowed, bool $manageCapacity): array
+    {
+        return Cache::lock("kintare-pelican:whitelist:{$server->id}", 30)
+            ->block(5, function () use ($server, $uuid, $name, $allowed, $manageCapacity): array {
+                $uuid = $this->uuid($uuid);
+                $before = array_column($this->read($server), null, 'uuid');
+                $wanted = $before;
+                if ($allowed) {
+                    $wanted[$uuid] = ['uuid' => $uuid, 'name' => $name];
+                } else {
+                    unset($wanted[$uuid]);
+                }
+
+                $live = $this->console->isRunning($server);
+                if ($before !== $wanted) {
+                    $this->write($server, array_values($wanted));
+                    if ($live) {
+                        try {
+                            $this->console->execute($server, 'whitelist reload', 1200);
+                        } catch (\Throwable $error) {
+                            // Leave the old file in place so a retry can apply the edit again.
+                            $this->write($server, array_values($before));
+                            throw $error;
+                        }
+                    }
+                }
+                $actual = array_column($this->read($server), null, 'uuid');
+                $verified = $actual === $wanted;
+                $capacity = $verified && $manageCapacity ? $this->stageCapacity($server, count($actual)) : null;
+
+                return [
+                    'live' => $live,
+                    'verified' => $verified,
+                    'whitelist' => array_values($actual),
+                    'max_players' => $capacity['value'] ?? null,
+                    'restart_required' => $live && ($capacity['changed'] ?? false),
+                ];
+            });
+    }
+
+    /** @return array{value: int, changed: bool} */
+    private function stageCapacity(Server $server, int $players): array
+    {
+        $files = $this->daemonFileRepository->setServer($server);
+        try {
+            $properties = $files->getContent('server.properties', 512 * 1024);
+        } catch (FileNotFoundException) {
+            $properties = '';
+        }
+        $capacity = max(1, intdiv($players + 9, 10)) * 10;
+        preg_match_all('/^\s*max-players\s*[=:]\s*([^\r\n]*)/m', $properties, $matches);
+        $current = array_slice($matches[1], -1)[0] ?? null;
+        $changed = $current === null || trim($current) !== (string) $capacity;
+        if ($changed) {
+            $files->putContent('server.properties', $this->connector->applyProperties($properties, ['max-players' => (string) $capacity]));
+        }
+
+        return ['value' => $capacity, 'changed' => $changed];
+    }
+
     /**
      * @param  array<int, array{uuid: string, name: string}>  $entries
      */
     private function write(Server $server, array $entries): void
     {
         foreach ($entries as $entry) {
-            if (strlen($entry['uuid']) !== 32) {
+            if (!preg_match('/^[0-9a-f]{32}$/D', $entry['uuid'])) {
                 throw new RuntimeException("A 32-character uuid is required to write '{$entry['name']}' while the server is offline.");
             }
         }
@@ -129,7 +198,7 @@ class WhitelistService
 
         $this->daemonFileRepository
             ->setServer($server)
-            ->putContent(self::FILE, json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
+            ->putContent(self::FILE, json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n");
     }
 
     private function uuid(string $value): string

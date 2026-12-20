@@ -47,3 +47,9 @@ Inside **Admin → Plugins → Kintare Bridge → Settings** you can also config
 ## Updating
 
 Pelican checks `update.json` from the latest GitHub Release automatically. You can update directly from **Admin → Plugins** whenever a new version is published.
+
+## Kintare sign-in
+
+A paired panel provisions its owner-managed OIDC client in Accounts when Kintare sign-in is enabled. Update Accounts before toggling sign-in on a paired panel. Disable sign-in to suspend the managed client while retaining its policy and name. Users can link or unlink their Kintare identity from the Pelican account menu.
+
+For MSMP, configure the Management Server connector from the server profile in Accounts. Accounts manages the port, TLS certificate, and discovery. The Bridge whitelist route handles the console/file fallback when the MSMP methods are unavailable.

@@ -7,6 +7,7 @@ use App\Models\Subuser;
 use App\Models\User;
 use Filament\Support\Facades\FilamentView;
 use Filament\View\PanelsRenderHook;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\ServiceProvider;
 use KintareStudio\KintarePelican\Models\KintareServerBinding;
 use KintareStudio\KintarePelican\Models\KintareUserLink;
@@ -43,6 +44,17 @@ class KintarePelicanServiceProvider extends ServiceProvider
 
         Server::observe(ServerObserver::class);
         Subuser::observe(SubuserObserver::class);
+
+        FilamentView::registerRenderHook(PanelsRenderHook::USER_MENU_PROFILE_AFTER, function (): string {
+            $user = Auth::user();
+            if ($user === null) {
+                return '';
+            }
+            $linked = $user->kintareLink()->exists();
+            $canLink = app(KintareOidcService::class)->isEnabled();
+
+            return view('kintare-pelican::filament.auth.kintare-account-link', compact('linked', 'canLink'))->render();
+        });
 
         FilamentView::registerRenderHook(
             PanelsRenderHook::AUTH_LOGIN_FORM_AFTER,

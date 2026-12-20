@@ -55,6 +55,7 @@ Wherever `{server}` appears, Pelican accepts any of:
 | `POST` | `/servers/{server}/rcon` | Run a console command through Wings and return the lines it printed (`command`, optional `wait_ms`). RCON-equivalent without exposing any port. `409` if the server is not running. |
 | `GET` | `/servers/{server}/players` | Online players (`name`, `uuid`), count and max, read from `list uuids`. `409` if the server is not running. |
 | `GET` | `/servers/{server}/whitelist` | Current `whitelist.json` entries. |
+| `PATCH` | `/servers/{server}/whitelist` | Body `{uuid, name, allowed, manage_capacity?}`. Updates one profile by UUID, preserves other entries, reloads the whitelist when running, and verifies the resulting file. With `manage_capacity`, stages `max-players` in multiples of ten when needed. |
 | `PUT` | `/servers/{server}/whitelist` | Body `{players:[{name,uuid}], enforce}`. Running server: diffs against `whitelist.json` and issues `whitelist add/remove` (+ `on`, `reload`); stopped server: writes the file. Always re-reads `whitelist.json` and returns `verified`, `missing`, `extra`. `409` when the file does not match the request. |
 
 ## Wings File Operations

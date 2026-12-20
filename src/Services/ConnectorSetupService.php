@@ -187,9 +187,11 @@ class ConnectorSetupService
             $parts = preg_split('/\s*[=:]\s*/', $trimmed, 2);
             $key = $parts[0] ?? '';
 
-            if ($key !== '' && array_key_exists($key, $remaining)) {
-                $output[] = "{$key}={$remaining[$key]}";
-                unset($remaining[$key]);
+            if ($key !== '' && array_key_exists($key, $updates)) {
+                if (array_key_exists($key, $remaining)) {
+                    $output[] = "{$key}={$remaining[$key]}";
+                    unset($remaining[$key]);
+                }
             } else {
                 $output[] = $line;
             }

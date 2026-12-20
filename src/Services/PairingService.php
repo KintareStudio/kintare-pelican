@@ -3,6 +3,7 @@
 namespace KintareStudio\KintarePelican\Services;
 
 use Illuminate\Support\Facades\Http;
+use KintareStudio\KintarePelican\KintarePelicanPlugin;
 use RuntimeException;
 
 class PairingService
@@ -19,7 +20,7 @@ class PairingService
      *
      * @return array<string, string> Environment variables to persist via EnvironmentWriterTrait
      */
-    public function pair(string $rawToken): array
+    public function pair(string $rawToken, bool $ssoEnabled = true): array
     {
         $trimmed = trim($rawToken);
         if (!str_starts_with($trimmed, self::TOKEN_PREFIX)) {
@@ -47,14 +48,15 @@ class PairingService
 
         $response = Http::timeout(15)
             ->withHeaders([
-                'User-Agent' => 'kintare-pelican/1.0',
+                'User-Agent' => 'kintare-pelican/' . KintarePelicanPlugin::VERSION,
                 'Accept' => 'application/json',
             ])
             ->post("{$kintareUrl}/internal/pelican/pair", [
                 'pairing_token' => $jwt,
                 'panel_url' => $panelUrl,
                 'public_key' => $keypair['public_key'],
-                'plugin_version' => '1.0.2',
+                'plugin_version' => KintarePelicanPlugin::VERSION,
+                'sso_enabled' => $ssoEnabled,
             ])
             ->throw()
             ->json();
@@ -87,7 +89,7 @@ class PairingService
             if ($oauthClientSecret !== '') {
                 $env['KINTARE_PELICAN_OAUTH_CLIENT_SECRET'] = $oauthClientSecret;
             }
-            $env['KINTARE_PELICAN_SSO_ENABLED'] = 'true';
+            $env['KINTARE_PELICAN_SSO_ENABLED'] = $ssoEnabled ? 'true' : 'false';
         }
 
         return $env;

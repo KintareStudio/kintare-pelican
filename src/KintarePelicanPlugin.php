@@ -13,11 +13,14 @@ use Filament\Notifications\Notification;
 use Filament\Panel;
 use Filament\Schemas\Components\Section;
 use KintareStudio\KintarePelican\Services\PairingService;
+use KintareStudio\KintarePelican\Services\SignedWebhookService;
 use Throwable;
 
 class KintarePelicanPlugin implements HasPluginSettings, Plugin
 {
     use EnvironmentWriterTrait;
+
+    public const VERSION = '1.2.0';
 
     public function getId(): string
     {
@@ -192,7 +195,7 @@ class KintarePelicanPlugin implements HasPluginSettings, Plugin
             try {
                 /** @var PairingService $pairing */
                 $pairing = app(PairingService::class);
-                $pairedEnv = $pairing->pair($rawPairingToken);
+                $pairedEnv = $pairing->pair($rawPairingToken, !empty($data['sso_enabled']));
                 $envUpdates = array_merge($envUpdates, $pairedEnv);
 
                 $this->writeToEnvironment($envUpdates);
@@ -223,6 +226,47 @@ class KintarePelicanPlugin implements HasPluginSettings, Plugin
         }
         if (array_key_exists('webhook_url', $data)) {
             $envUpdates['KINTARE_PELICAN_WEBHOOK_URL'] = trim((string) ($data['webhook_url'] ?? ''));
+        }
+
+        $webhook = app(SignedWebhookService::class);
+        $connection = trim((string) config('kintare-pelican.connection_id', ''));
+        $currentClient = trim((string) config('kintare-pelican.oauth_client_id', ''));
+        $client = $envUpdates['KINTARE_PELICAN_OAUTH_CLIENT_ID'] ?? $currentClient;
+        $managedClient = "pelican-{$connection}";
+        $enabled = !empty($data['sso_enabled']);
+        $wasEnabled = (bool) config('kintare-pelican.sso_enabled', false);
+
+        if ($webhook->configured() && ($client === '' || $client === $managedClient)
+            && ($enabled !== $wasEnabled
+                || (!$enabled && $currentClient === $managedClient)
+                || ($enabled && ($currentClient === '' || !config('kintare-pelican.oauth_client_secret'))))
+        ) {
+            try {
+                $response = $webhook->send($enabled ? 'connection.oidc_config' : 'connection.oidc_disable')->json();
+                if ($enabled) {
+                    if (($response['oauth_client_id'] ?? null) !== $managedClient
+                        || !is_string($response['oauth_client_secret'] ?? null)
+                        || $response['oauth_client_secret'] === ''
+                    ) {
+                        throw new \RuntimeException('Accounts did not return the credentials for this panel.');
+                    }
+                    $envUpdates['KINTARE_PELICAN_OAUTH_CLIENT_ID'] = $managedClient;
+                    $envUpdates['KINTARE_PELICAN_OAUTH_CLIENT_SECRET'] = $response['oauth_client_secret'];
+                } elseif (($response['disabled'] ?? null) !== true) {
+                    throw new \RuntimeException('Accounts did not confirm that the client was disabled.');
+                }
+            } catch (Throwable) {
+                if (!$enabled) {
+                    $this->writeToEnvironment(['KINTARE_PELICAN_SSO_ENABLED' => 'false']);
+                }
+                Notification::make()
+                    ->title('Kintare sign-in could not sync with Accounts')
+                    ->body('Check that Accounts is updated and reachable, then save the sign-in settings again.')
+                    ->danger()
+                    ->send();
+
+                return;
+            }
         }
 
         $this->writeToEnvironment($envUpdates);

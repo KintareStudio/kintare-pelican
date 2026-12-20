@@ -32,7 +32,7 @@ class KintareAuthController extends Controller
             'state' => $state,
             'nonce' => $nonce,
             'verifier' => $verifier,
-            'intent' => Auth::check() ? 'link' : 'login',
+            'link_user' => Auth::id(),
         ]);
 
         return redirect()->away($this->oidc->buildAuthorizationUrl($state, $nonce, $verifier));
@@ -40,11 +40,14 @@ class KintareAuthController extends Controller
 
     public function callback(Request $request): RedirectResponse
     {
+        $session = $request->session()->pull('kintare_oidc');
+        if (!$this->oidc->isEnabled()) {
+            return redirect('/')->with('error', 'Kintare sign-in is not enabled on this panel.');
+        }
         if ($request->filled('error')) {
             return redirect('/')->with('error', 'Kintare authentication was cancelled or denied.');
         }
 
-        $session = $request->session()->pull('kintare_oidc');
         if (!is_array($session) || empty($session['state']) || empty($session['verifier'])) {
             return redirect('/')->with('error', 'Kintare authentication session expired. Please try again.');
         }
@@ -53,6 +56,10 @@ class KintareAuthController extends Controller
         $code = (string) $request->query('code', '');
         if ($code === '' || !hash_equals((string) $session['state'], $state)) {
             return redirect('/')->with('error', 'Invalid Kintare authentication state.');
+        }
+
+        if (($session['link_user'] ?? null) !== Auth::id()) {
+            return redirect('/')->with('error', 'The Pelican session changed. Start Kintare sign-in again.');
         }
 
         try {
@@ -71,7 +78,7 @@ class KintareAuthController extends Controller
                 $request->session()->regenerate();
             }
 
-            return redirect('/')->with('status', 'Signed in with Kintare.');
+            return redirect('/')->with('status', $currentUser === null ? 'Signed in with Kintare.' : 'Kintare account linked.');
         } catch (Throwable $exception) {
             return redirect('/')->with('error', 'Kintare sign-in failed: ' . $exception->getMessage());
         }

@@ -7,6 +7,7 @@ use App\Models\Egg;
 use App\Models\Node;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Routing\Controller;
+use KintareStudio\KintarePelican\KintarePelicanPlugin;
 
 class DiscoveryController extends Controller
 {
@@ -18,7 +19,7 @@ class DiscoveryController extends Controller
         return new JsonResponse([
             'ok' => true,
             'plugin' => 'kintare-pelican',
-            'version' => '1.0.3',
+            'version' => KintarePelicanPlugin::VERSION,
             'api_version' => 1,
             'auth' => 'ed25519-mutual',
             'paired' => $connectionId !== '' && $kintareUrl !== '',
