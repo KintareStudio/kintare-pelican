@@ -152,7 +152,10 @@ class ServerDiagnosticsService
         } catch (Throwable) {
             // A manually installed agent may use a provider even on an unpaired panel.
         }
-        $provider = $provider === null ? null : $this->safeUrl($provider);
+        if ($provider !== null) {
+            $provider = trim($provider);
+            $provider = $this->safeUrl(str_contains($provider, '://') ? $provider : 'https://' . $provider);
+        }
         $file = $jar ? $this->jarExists($server, $jar, $power) : null;
         $evidence = $readConsole && $power === 'running' && $jar ? $this->lokiEvidence($server) : [];
         $runtimeProvider = $evidence['provider'] ?? null;
@@ -161,8 +164,8 @@ class ServerDiagnosticsService
             $jar === null => 'not_configured',
             $file === false => 'missing_file',
             $provider === null => 'provider_unknown',
-            $expected !== null && $provider !== $expected => 'provider_mismatch',
-            $runtimeProvider !== null && $provider !== $runtimeProvider => 'running_other_provider',
+            $expected !== null && !$this->matchesProvider($provider, $expected) => 'provider_mismatch',
+            $runtimeProvider !== null && !$this->matchesProvider($provider, $runtimeProvider) => 'running_other_provider',
             ($evidence['error'] ?? false) => 'startup_issue',
             $power === 'offline' => 'offline',
             isset($evidence['version'], $evidence['provider']) => 'loki_seen',
@@ -182,6 +185,12 @@ class ServerDiagnosticsService
             'auto_update' => $jar !== null && $options['auto_update'],
             'update_failed' => $evidence['update_failed'] ?? false,
         ];
+    }
+
+    private function matchesProvider(string $configured, string $resolved): bool
+    {
+        return $configured === $resolved
+            || (parse_url($configured, PHP_URL_PATH) === null && str_starts_with($resolved, $configured . '/'));
     }
 
     private function lokiOptions(string $startup): array

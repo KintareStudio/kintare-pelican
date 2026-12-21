@@ -136,6 +136,15 @@ namespace {
     check($service->inspect($server, null, true)['loki']['state'] === 'startup_issue', 'Startup errors must be visible');
     check($service->inspect($server, null, false)['loki']['state'] === 'configured', 'Read-only permission must withhold log evidence');
     check($console->reads === 2, 'Console permissions did not prevent a log request');
+
+    array_pop($console->lines);
+    $server->startup = 'java -javaagent:./kintare-loki.jar=discovery.example.test -jar server.jar';
+    $loki = $service->inspect($server, null, true)['loki'];
+    check($loki['state'] === 'loki_seen' && $loki['provider'] === 'https://discovery.example.test', 'A bare provider must match its advertised metadata path');
+    check($service->inspect($server, null, false)['loki']['state'] === 'configured', 'A bare provider should remain identifiable after its startup logs expire');
+    $server->startup = 'java -javaagent:./kintare-loki.jar=other.example.test -jar server.jar';
+    check($service->inspect($server, null, true)['loki']['state'] === 'provider_mismatch', 'A different provider must remain visible');
+
     $files->entries = [];
     check($service->inspect($server, null, true)['loki']['state'] === 'missing_file', 'A missing JAR was not detected');
 
