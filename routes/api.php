@@ -44,6 +44,8 @@ Route::prefix('/servers')->name('servers.')->group(function (): void {
             Route::get('/list', [FileController::class, 'list'])->name('list');
             Route::get('/contents', [FileController::class, 'contents'])->name('contents');
             Route::post('/write', [FileController::class, 'write'])->name('write');
+            Route::post('/download', [FileController::class, 'downloadUrl'])->name('download');
+            Route::post('/upload-url', [FileController::class, 'uploadUrl'])->name('upload-url');
             Route::post('/upload', [FileController::class, 'upload'])->name('upload');
             Route::post('/delete', [FileController::class, 'delete'])->name('delete');
             Route::post('/pull', [FileController::class, 'pull'])->name('pull');

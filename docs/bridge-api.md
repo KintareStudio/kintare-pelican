@@ -60,13 +60,17 @@ Wherever `{server}` appears, Pelican accepts any of:
 
 ## Wings File Operations
 
-All file endpoints proxy directly to the server's Wings node:
+File operations use the server's Wings node. The transfer URL endpoints return
+`{url}` with a signed URL valid for up to 15 minutes. Request a fresh URL for
+each transfer.
 
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
 | `GET` | `/servers/{server}/files/list` | List files in a directory (`?directory=/`). |
 | `GET` | `/servers/{server}/files/contents` | Read a text file (`?file=/ops.json`). |
 | `POST` | `/servers/{server}/files/write` | Write file contents. |
+| `POST` | `/servers/{server}/files/download` | Issue a signed Wings download URL scoped to `file`. |
+| `POST` | `/servers/{server}/files/upload-url` | Issue a signed Wings upload URL for the linked server. Send files to Wings as multipart `files` fields. |
 | `POST` | `/servers/{server}/files/upload` | Write binary content (`file`, `content_base64`, max 5 MiB). |
 | `POST` | `/servers/{server}/files/delete` | Delete files or folders. |
 | `POST` | `/servers/{server}/files/pull` | Download a remote URL directly onto the server. |

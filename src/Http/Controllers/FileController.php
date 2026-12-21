@@ -2,7 +2,10 @@
 
 namespace KintareStudio\KintarePelican\Http\Controllers;
 
+use App\Enums\NodeJwtScope;
 use App\Repositories\Daemon\DaemonFileRepository;
+use App\Services\Nodes\NodeJWTService;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -71,6 +74,39 @@ class FileController extends Controller
             'written' => true,
             'file' => $validated['file'],
         ]);
+    }
+
+    public function downloadUrl(Request $request, string $serverKey, NodeJWTService $jwtService): JsonResponse
+    {
+        $file = $request->validate(['file' => ['required', 'string']])['file'];
+
+        return $this->transferUrl($serverKey, $jwtService, NodeJwtScope::FileDownload, 'download', ['file_path' => $file]);
+    }
+
+    public function uploadUrl(string $serverKey, NodeJWTService $jwtService): JsonResponse
+    {
+        return $this->transferUrl($serverKey, $jwtService, NodeJwtScope::FileUpload, 'upload');
+    }
+
+    private function transferUrl(
+        string $serverKey,
+        NodeJWTService $jwtService,
+        NodeJwtScope $scope,
+        string $action,
+        array $claims = [],
+    ): JsonResponse {
+        $server = ServerController::resolveServer($serverKey);
+        if (!$server) {
+            return new JsonResponse(['error' => 'server_not_found'], Response::HTTP_NOT_FOUND);
+        }
+        $token = $jwtService
+            ->setExpiresAt(CarbonImmutable::now()->addMinutes(15))
+            ->setScopes($scope)
+            ->setUser($server->user)
+            ->setClaims(['server_uuid' => $server->uuid] + $claims)
+            ->handle($server->node, $server->owner_id . $server->uuid);
+
+        return new JsonResponse(['url' => $server->node->getConnectionAddress() . '/' . $action . '/file?token=' . $token->toString()]);
     }
 
     public function upload(Request $request, string $serverKey): JsonResponse
