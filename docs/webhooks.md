@@ -35,3 +35,9 @@ signature = base64url_nopad(ed25519_sign(message, pelican_private_key))
 ```
 
 Kintare verifies the signature with the Ed25519 public key Pelican registered during pairing and rejects timestamps outside the allowed clock skew window.
+
+## Server diagnostics
+
+The server's Kintare page sends the signed `server.diagnostics` operation with the Pelican server identifier and UUID. Accounts responds with the profile attached to that server under the same paired connection. It can authenticate to the saved RCON endpoint or run `rpc.discover` against the saved MSMP endpoint when the server is running. The response omits connector credentials and the RCON check sends no commands.
+
+The page reads the listener settings and startup evidence through Wings. A saved Loki installation and recent Loki startup messages are reported separately. Diagnosis runs on opening the page or after a manual refresh.

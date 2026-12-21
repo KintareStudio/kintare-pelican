@@ -38,7 +38,7 @@ class ConsoleBridgeService
             throw new RuntimeException('Server is not running.');
         }
 
-        $before = $this->tail($server);
+        $before = $this->recentLogs($server);
 
         Http::daemon($server->node)
             ->post("/api/servers/{$server->uuid}/commands", ['commands' => [$command]])
@@ -49,13 +49,13 @@ class ConsoleBridgeService
         $new = [];
         do {
             usleep(150_000);
-            $new = $this->newLines($before, $this->tail($server));
+            $new = $this->newLines($before, $this->recentLogs($server));
         } while ($new === [] && microtime(true) < $deadline);
 
         // Let multi-line replies finish flushing before the final read.
         if ($new !== []) {
             usleep(150_000);
-            $new = $this->newLines($before, $this->tail($server));
+            $new = $this->newLines($before, $this->recentLogs($server));
         }
 
         $lines = array_map(fn (string $line): string => $this->clean($line), $new);
@@ -101,10 +101,13 @@ class ConsoleBridgeService
     /**
      * @return array<int, string>
      */
-    private function tail(Server $server): array
+    public function recentLogs(Server $server, ?int $timeout = null): array
     {
-        $response = Http::daemon($server->node)
-            ->get("/api/servers/{$server->uuid}/logs", ['size' => self::LOG_LINES])
+        $client = Http::daemon($server->node);
+        if ($timeout !== null) {
+            $client->connectTimeout(min($timeout, 2))->timeout($timeout);
+        }
+        $response = $client->get("/api/servers/{$server->uuid}/logs", ['size' => self::LOG_LINES])
             ->throw()
             ->json();
 

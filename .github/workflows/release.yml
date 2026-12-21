@@ -44,8 +44,10 @@ jobs:
         run: |
           find config database lang src routes -name '*.php' -print0 | xargs -0 -n1 php -d error_reporting=E_ALL -l
 
-      - name: Test single-player whitelist updates
-        run: php tests/whitelist.php
+      - name: Test whitelist updates and server diagnostics
+        run: |
+          php tests/whitelist.php
+          php tests/server-diagnostics.php
 
   release:
     name: Build & Publish Pelican Release Archive
